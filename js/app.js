@@ -390,10 +390,41 @@
           if (!error) { await fetchData(); newAsset.value.amount = null; newAsset.value.total_try = null; }
         };
 
+        const sendToGoogleSheets = async (data) => {
+          const webAppUrl = window.APP_CONFIG?.googleSheetsWebAppUrl;
+          if (!webAppUrl || webAppUrl === 'BURAYA_GOOGLE_APPS_SCRIPT_WEB_APP_URL_YAZILACAK') {
+            console.warn('Google Sheets Web App URL yapılandırılmadı, atlanıyor.');
+            return;
+          }
+          try {
+            const response = await fetch(webAppUrl, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data)
+            });
+            console.log('Google Sheets gönderildi:', data);
+          } catch (error) {
+            console.error('Google Sheets gönderme hatası:', error);
+          }
+        };
+
         const addCashTransaction = async () => {
           if (!isAdmin.value) return;
           const { error } = await db.from('cash_transactions').insert([newCash.value]);
-          if (!error) { await fetchData(); newCash.value.title = ''; newCash.value.amount = null; }
+          if (!error) {
+            await fetchData();
+            const isGelir = newCash.value.type === 'GELIR';
+            await sendToGoogleSheets({
+              type: isGelir ? 'GELIR' : 'GIDER',
+              aciklama: newCash.value.title || '',
+              tarih: newCash.value.transaction_date || '',
+              tutar: newCash.value.amount || '',
+              kategori: newCash.value.category || ''
+            });
+            newCash.value.title = '';
+            newCash.value.amount = null;
+          }
         };
 
         const addHomeAsset = async () => {

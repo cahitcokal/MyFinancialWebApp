@@ -185,7 +185,8 @@
 
   window.APP_CONFIG = Object.freeze({
     supabaseUrl: SUPABASE_URL,
-    supabaseAnonKey: SUPABASE_ANON_KEY
+    supabaseAnonKey: SUPABASE_ANON_KEY,
+    googleSheetsWebAppUrl: 'https://script.google.com/macros/s/AKfycbz1V-GeYx8ROeE8ApQ8fTi12TKw3vki-pggHAOXbXKb54V7DgwYn84KBJ-u8w8aO3CG/exec'
   });
 
   window.APP_AUTH_READY = db.auth.getSession()
