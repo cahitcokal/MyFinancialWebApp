@@ -50,6 +50,39 @@ grant execute on function public.is_allowed_user() to authenticated;
 revoke all on function public.get_my_role() from public, anon;
 grant execute on function public.get_my_role() to authenticated;
 
+revoke all on table public.allowed_users from public, anon;
+grant select, insert, update, delete on table public.allowed_users to authenticated;
+
+drop policy if exists "admins can read allowed_users" on public.allowed_users;
+drop policy if exists "admins can insert allowed_users" on public.allowed_users;
+drop policy if exists "admins can update allowed_users" on public.allowed_users;
+drop policy if exists "admins can delete allowed_users" on public.allowed_users;
+
+create policy "admins can read allowed_users"
+  on public.allowed_users
+  for select
+  to authenticated
+  using (public.get_my_role() = 'admin');
+
+create policy "admins can insert allowed_users"
+  on public.allowed_users
+  for insert
+  to authenticated
+  with check (public.get_my_role() = 'admin');
+
+create policy "admins can update allowed_users"
+  on public.allowed_users
+  for update
+  to authenticated
+  using (public.get_my_role() = 'admin')
+  with check (public.get_my_role() = 'admin');
+
+create policy "admins can delete allowed_users"
+  on public.allowed_users
+  for delete
+  to authenticated
+  using (public.get_my_role() = 'admin');
+
 do $$
 declare
   table_name text;

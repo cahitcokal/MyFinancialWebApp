@@ -129,6 +129,219 @@
           </article>
         </div>
       </section>
+
+      <!-- Kullanıcı Yönetimi Alanı -->
+      <section id="user-management" class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Alan Başlığı ve Özet -->
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="h-8 w-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center text-base">👥</span>
+              <h2 class="text-base font-bold text-slate-800">Kullanıcı Yönetimi</h2>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+              Yetkili kullanıcıları listeleyin, admin yetkisi verin veya geri alın, yeni kullanıcı ekleyin ya da silin.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">
+              Toplam: {{ userStats.total }}
+            </span>
+            <span class="text-[11px] font-semibold bg-violet-50 text-violet-700 px-2.5 py-1 rounded-full">
+              Admin: {{ userStats.admins }}
+            </span>
+            <span class="text-[11px] font-semibold bg-sky-50 text-sky-700 px-2.5 py-1 rounded-full">
+              Üye: {{ userStats.members }}
+            </span>
+            <span v-if="userStats.inactive > 0" class="text-[11px] font-semibold bg-rose-50 text-rose-700 px-2.5 py-1 rounded-full">
+              Pasif: {{ userStats.inactive }}
+            </span>
+            <button
+              @click="fetchUsers"
+              :disabled="usersLoading"
+              type="button"
+              class="bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-700 border border-slate-300 text-xs px-3 py-1.5 rounded-lg transition-colors font-semibold">
+              {{ usersLoading ? 'Yükleniyor...' : '🔄 Yenile' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-4">
+          <!-- RLS / Kurulum Uyarısı -->
+          <div v-if="usersPolicyWarning" class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 space-y-1">
+            <p class="font-bold">Supabase yetki politikası (RLS) gerekli</p>
+            <p>
+              Kullanıcı listesini okuyup düzenleyebilmek için projedeki <code>supabase/admin-users.sql</code> dosyasını
+              <strong>Supabase Dashboard → SQL Editor</strong> üzerinden bir kez çalıştırmanız gerekir.
+            </p>
+          </div>
+
+          <!-- Hata Mesajı -->
+          <div v-if="usersError" class="rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700" role="alert">
+            {{ usersError }}
+          </div>
+
+          <!-- Yeni Kullanıcı Ekleme Formu -->
+          <form @submit.prevent="addUser" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-5">
+                <label for="new-user-email" class="block text-xs font-semibold text-slate-700 mb-1">E-posta Adresi</label>
+                <input
+                  id="new-user-email"
+                  v-model.trim="newUser.email"
+                  type="email"
+                  required
+                  placeholder="kullanici@ornek.com"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+              </div>
+              <div class="sm:col-span-3">
+                <label for="new-user-role" class="block text-xs font-semibold text-slate-700 mb-1">Yetki</label>
+                <select
+                  id="new-user-role"
+                  v-model="newUser.role"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+                  <option value="member">Üye (Sadece Görüntüleme)</option>
+                  <option value="admin">Admin (Tam Yetki)</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 flex items-center sm:pb-2">
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                  <input v-model="newUser.enabled" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                  <span>Aktif</span>
+                </label>
+              </div>
+              <div class="sm:col-span-2">
+                <button
+                  type="submit"
+                  :disabled="isAddingUser"
+                  class="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-wait text-white text-xs px-3.5 py-2 rounded-lg transition-colors font-semibold shadow-sm">
+                  {{ isAddingUser ? 'Ekleniyor...' : '+ Ekle' }}
+                </button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500">
+              Not: Yeni eklenen kullanıcının şifreyle giriş yapabilmesi için <strong>Supabase Dashboard → Authentication → Users</strong> bölümünde de kaydının bulunması gerekir.
+            </p>
+          </form>
+
+          <!-- Arama ve Rol Filtresi -->
+          <div v-if="users.length > 0" class="flex flex-wrap items-center justify-between gap-2">
+            <input
+              v-model="userSearch"
+              type="text"
+              placeholder="E-posta ile ara..."
+              class="w-full sm:w-64 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200">
+            <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <button
+                type="button"
+                @click="userRoleFilter = 'all'"
+                :class="userRoleFilter === 'all' ? 'bg-white text-slate-900 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'"
+                class="px-3 py-1 rounded-md transition-colors">
+                Tümü
+              </button>
+              <button
+                type="button"
+                @click="userRoleFilter = 'admin'"
+                :class="userRoleFilter === 'admin' ? 'bg-white text-violet-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'"
+                class="px-3 py-1 rounded-md transition-colors">
+                Admin
+              </button>
+              <button
+                type="button"
+                @click="userRoleFilter = 'member'"
+                :class="userRoleFilter === 'member' ? 'bg-white text-sky-700 shadow-sm font-semibold' : 'text-slate-600 hover:text-slate-900'"
+                class="px-3 py-1 rounded-md transition-colors">
+                Üye
+              </button>
+            </div>
+          </div>
+
+          <!-- Kullanıcı Listesi Tablosu -->
+          <div class="overflow-x-auto rounded-lg border border-slate-200">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="px-3.5 py-2.5 font-semibold">E-posta</th>
+                  <th class="px-3.5 py-2.5 font-semibold">Yetki</th>
+                  <th class="px-3.5 py-2.5 font-semibold">Durum</th>
+                  <th class="px-3.5 py-2.5 font-semibold hidden md:table-cell">Eklenme Tarihi</th>
+                  <th class="px-3.5 py-2.5 font-semibold text-right">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                <tr v-if="usersLoading && users.length === 0">
+                  <td colspan="5" class="px-4 py-8 text-center text-slate-400">
+                    Kullanıcılar yükleniyor...
+                  </td>
+                </tr>
+                <tr v-else-if="filteredUsers.length === 0">
+                  <td colspan="5" class="px-4 py-8 text-center text-slate-400">
+                    {{ users.length === 0 ? 'Listelenecek kullanıcı bulunamadı.' : 'Arama/filtreye uygun kullanıcı bulunamadı.' }}
+                  </td>
+                </tr>
+                <tr v-for="user in filteredUsers" :key="user.email" class="hover:bg-slate-50/80 transition-colors">
+                  <td class="px-3.5 py-3 font-medium text-slate-800">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="break-all">{{ user.email }}</span>
+                      <span v-if="isCurrentUser(user)" class="text-[10px] font-bold uppercase tracking-wide bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
+                        Sen
+                      </span>
+                    </div>
+                  </td>
+                  <td class="px-3.5 py-3">
+                    <span
+                      :class="user.role === 'admin' ? 'bg-violet-100 text-violet-700' : 'bg-slate-100 text-slate-700'"
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold text-[11px]">
+                      {{ user.role === 'admin' ? 'Admin' : 'Üye' }}
+                    </span>
+                  </td>
+                  <td class="px-3.5 py-3">
+                    <span
+                      :class="user.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'"
+                      class="inline-flex items-center px-2.5 py-0.5 rounded-full font-semibold text-[11px]">
+                      {{ user.enabled ? 'Aktif' : 'Pasif' }}
+                    </span>
+                  </td>
+                  <td class="px-3.5 py-3 text-slate-500 hidden md:table-cell whitespace-nowrap">
+                    {{ formatDate(user.created_at) }}
+                  </td>
+                  <td class="px-3.5 py-3 text-right">
+                    <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        @click="toggleAdminRole(user)"
+                        :disabled="isCurrentUser(user) || busyEmail === user.email"
+                        :title="isCurrentUser(user) ? 'Kendi admin yetkinizi değiştiremezsiniz' : (user.role === 'admin' ? 'Admin yetkisini geri al' : 'Admin yetkisi ver')"
+                        :class="user.role === 'admin'
+                          ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                          : 'bg-violet-50 hover:bg-violet-100 text-violet-700 border-violet-200'"
+                        class="border px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                        {{ user.role === 'admin' ? 'Adminliği Al' : 'Admin Yap' }}
+                      </button>
+                      <button
+                        type="button"
+                        @click="toggleUserEnabled(user)"
+                        :disabled="isCurrentUser(user) || busyEmail === user.email"
+                        :title="isCurrentUser(user) ? 'Kendi hesabınızı pasif yapamazsınız' : (user.enabled ? 'Kullanıcıyı pasif yap' : 'Kullanıcıyı aktif yap')"
+                        class="border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                        {{ user.enabled ? 'Pasif Yap' : 'Aktif Yap' }}
+                      </button>
+                      <button
+                        type="button"
+                        @click="deleteUser(user)"
+                        :disabled="isCurrentUser(user) || busyEmail === user.email"
+                        :title="isCurrentUser(user) ? 'Kendi hesabınızı silemezsiniz' : 'Kullanıcıyı listeden sil'"
+                        class="border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1 rounded-md font-semibold text-[11px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                        Sil
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 </body>
