@@ -127,6 +127,26 @@
               {{ dumpInProgress ? 'SQL hazırlanıyor...' : '🗄️ SQL Dışa Aktar' }}
             </button>
           </article>
+
+          <!-- Seyahatler (trips) Kartı -->
+          <article class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-xl">✈️</span>
+                <span class="text-[11px] font-semibold uppercase tracking-wide bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-full">Seyahat</span>
+              </div>
+              <h3 class="text-base font-bold text-slate-800 pt-1">Seyahat Yönetimi</h3>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Yalnızca adminlere açık <code>trips</code> alt sayfasını açarak seyahat, harcırah ve masraf kayıtlarını yönetir.
+              </p>
+            </div>
+
+            <a
+              href="../trips/index.html"
+              class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-4 py-2.5 rounded-lg transition-colors font-semibold shadow-sm text-center inline-flex items-center justify-center gap-1.5">
+              ✈️ Seyahatlere Git
+            </a>
+          </article>
         </div>
       </section>
 
